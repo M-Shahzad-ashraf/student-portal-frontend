@@ -37,13 +37,14 @@ const StudentPortal = () => {
     }
   };
 
-  const handlePayFee = async (month, amount) => {
+  const handlePayFee = async (month, amount, paymentDate, receipt, receivedAtCampusId) => {
     try {
       await feesAPI.updateFee(user.studentId, month, 2026, {
         status: 'Paid',
         paidAmount: amount,
-        paidDate: new Date().toISOString().split('T')[0],
-        receipt: `RCP${Math.floor(10000 + Math.random() * 89999)}`
+        paidDate: paymentDate,
+        receipt,
+        receivedAtCampusId,
       });
       toast.success('Fee paid successfully');
       setShowPayModal(false);
@@ -229,6 +230,11 @@ const StudentPortal = () => {
                     {record.receipt && (
                       <span className="text-[10px] text-[#4a5568]">#{record.receipt}</span>
                     )}
+                    {record.receivedAtCampusId && (
+                      <span className="text-[10px] text-[#4a5568]">
+                        Received at: {CAMPUSES.find((item) => item.id === record.receivedAtCampusId)?.label || record.receivedAtCampusId}
+                      </span>
+                    )}
                   </div>
                 </div>
               );
@@ -260,6 +266,7 @@ const PaymentForm = ({ student, month, onPay, onCancel }) => {
   const [amount, setAmount] = useState(amountDue);
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
   const [receipt, setReceipt] = useState(`RCP${Math.floor(10000 + Math.random() * 89999)}`);
+  const [receivedAtCampusId, setReceivedAtCampusId] = useState('');
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -267,7 +274,11 @@ const PaymentForm = ({ student, month, onPay, onCancel }) => {
       toast.error('Please enter a valid amount');
       return;
     }
-    onPay(month, amount, paymentDate, receipt);
+    if (!receivedAtCampusId) {
+      toast.error('Please select the receiving campus');
+      return;
+    }
+    onPay(month, amount, paymentDate, receipt, receivedAtCampusId);
   };
 
   return (
@@ -289,6 +300,20 @@ const PaymentForm = ({ student, month, onPay, onCancel }) => {
             required
             className="py-2 px-3 border border-[#c5d8ef] rounded-lg text-sm"
           />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[10px] font-bold text-[#4a5568] uppercase tracking-wider">Receiving Campus *</label>
+          <select
+            value={receivedAtCampusId}
+            onChange={(e) => setReceivedAtCampusId(e.target.value)}
+            required
+            className="py-2 px-3 border border-[#c5d8ef] rounded-lg text-sm"
+          >
+            <option value="">Select receiving campus</option>
+            {CAMPUSES.map((campusOption) => (
+              <option key={campusOption.id} value={campusOption.id}>{campusOption.label}</option>
+            ))}
+          </select>
         </div>
         <div className="flex flex-col gap-1.5">
           <label className="text-[10px] font-bold text-[#4a5568] uppercase tracking-wider">Payment Date *</label>

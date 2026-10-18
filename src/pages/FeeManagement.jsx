@@ -93,6 +93,7 @@ const FeeManagement = () => {
     totalStudents: 0,
     totalPayments: 0,
     totalPaid: 0,
+    campusTotals: [],
   });
   const [paidLoading, setPaidLoading] = useState(false);
 
@@ -255,12 +256,18 @@ const FeeManagement = () => {
           totalStudents: 0,
           totalPayments: 0,
           totalPaid: 0,
+          campusTotals: [],
         },
       );
     } catch (error) {
       console.error("Paid fee report API Error:", error);
       setPaidStudents([]);
-      setPaidSummary({ totalStudents: 0, totalPayments: 0, totalPaid: 0 });
+      setPaidSummary({
+        totalStudents: 0,
+        totalPayments: 0,
+        totalPaid: 0,
+        campusTotals: [],
+      });
       toast.error(
         error.response?.data?.message || "Failed to load paid students",
       );
@@ -364,6 +371,22 @@ const FeeManagement = () => {
         : selectedClass?.name || classFilter;
     const sectionText =
       sectionFilter === "all" ? "All Sections" : `Section ${sectionFilter}`;
+    const campusTotals = paidSummary.campusTotals || [];
+    const campusTotalsRows = campusTotals
+      .map(
+        (campusTotal) => `
+      <tr>
+        <td>${
+          getCampusLabel(campusTotal.campusId) === "-"
+            ? "Campus not recorded"
+            : getCampusLabel(campusTotal.campusId)
+        }</td>
+        <td>${campusTotal.totalPayments}</td>
+        <td>PKR ${campusTotal.totalPaid.toLocaleString("en-PK")}</td>
+      </tr>
+    `,
+      )
+      .join("");
     const rows = paidStudents
       .map(
         (student, index) => `
@@ -374,6 +397,7 @@ const FeeManagement = () => {
         <td>${getCampusLabel(student.campusId)}</td>
         <td>${student.className || student.classId || "-"} ${student.section ? `(${student.section})` : ""}</td>
         <td>${student.paidMonths.join(", ")}</td>
+        <td>${student.payments.map((payment) => `${payment.month}: ${getCampusLabel(payment.receivedAtCampusId)}`).join("<br />")}</td>
         <td>${new Date(student.latestPaidDate).toLocaleDateString("en-PK")}</td>
         <td>${student.paymentCount}</td>
         <td>${student.totalPaid.toLocaleString("en-PK")}</td>
@@ -399,12 +423,14 @@ const FeeManagement = () => {
             .summary { display: flex; gap: 20px; margin-bottom: 16px; font-size: 12px; }
             .summary div { background: #f0f8f5; padding: 8px 12px; border-radius: 6px; border: 1px solid #c5d8ef; }
             .summary strong { color: #0f6e56; }
+            .campus-summary { width: auto; margin: 0 0 16px; }
+            .campus-summary th, .campus-summary td { padding: 6px 10px; }
             table { width: 100%; border-collapse: collapse; font-size: 11px; }
             th, td { border: 1px solid #d1d5db; padding: 6px; text-align: left; vertical-align: top; }
             th { background: #e1f5ee; }
             td:last-child, th:last-child { text-align: right; }
-            td:nth-child(7), th:nth-child(7),
-            td:nth-child(8), th:nth-child(8) { text-align: center; }
+            td:nth-child(8), th:nth-child(8),
+            td:nth-child(9), th:nth-child(9) { text-align: center; }
           </style>
         </head>
         <body>
@@ -415,6 +441,13 @@ const FeeManagement = () => {
             <div>Total Payments: <strong>${paidSummary.totalPayments}</strong></div>
             <div>Total Collected: <strong>PKR ${paidSummary.totalPaid.toLocaleString("en-PK")}</strong></div>
           </div>
+          <h2>Campus-wise Collection</h2>
+          <table class="campus-summary">
+            <thead>
+              <tr><th>Receiving Campus</th><th>Payments</th><th>Total Collected</th></tr>
+            </thead>
+            <tbody>${campusTotalsRows || '<tr><td colspan="3">No campus collections found</td></tr>'}</tbody>
+          </table>
           <table>
             <thead>
               <tr>
@@ -424,12 +457,13 @@ const FeeManagement = () => {
                 <th>Campus</th>
                 <th>Class</th>
                 <th>Paid Months</th>
+                <th>Received At</th>
                 <th>Latest Paid Date</th>
                 <th>Payments</th>
                 <th>Total Paid</th>
               </tr>
             </thead>
-            <tbody>${rows || '<tr><td colspan="9">No paid students found</td></tr>'}</tbody>
+            <tbody>${rows || '<tr><td colspan="10">No paid students found</td></tr>'}</tbody>
           </table>
         </body>
       </html>
@@ -680,7 +714,7 @@ const FeeManagement = () => {
             </div>
           </div>
           <div className="w-full overflow-x-auto">
-            <table className="w-full border-collapse text-xs md:text-sm min-w-[850px]">
+            <table className="w-full border-collapse text-xs md:text-sm min-w-[1000px]">
               <thead className="bg-[#f0f5fb] text-[#4a5568] text-[11px] font-bold uppercase tracking-wider text-left border-b border-[#c5d8ef]">
                 <tr>
                   <th className="py-3 px-3.5">ID / Name</th>
@@ -760,6 +794,21 @@ const FeeManagement = () => {
                 {paidSummary.totalPayments} payment(s) | Total collected:{" "}
                 {formatCurrency(paidSummary.totalPaid)}
               </div>
+              {paidSummary.campusTotals?.length > 0 && (
+                <div className="text-xs text-[#0f6e56] mt-1">
+                  Collection by receiving campus:{" "}
+                  {paidSummary.campusTotals
+                    .map(
+                      (campusTotal) =>
+                        `${
+                          getCampusLabel(campusTotal.campusId) === "-"
+                            ? "Campus not recorded"
+                            : getCampusLabel(campusTotal.campusId)
+                        } ${formatCurrency(campusTotal.totalPaid)}`,
+                    )
+                    .join(" | ")}
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
@@ -825,8 +874,9 @@ const FeeManagement = () => {
               <thead className="bg-[#f0f5fb] text-[#4a5568] text-[11px] font-bold uppercase tracking-wider text-left border-b border-[#c5d8ef]">
                 <tr>
                   <th className="py-3 px-3.5">ID / Name</th>
-                  <th className="py-3 px-3.5">Campus / Class</th>
+                  <th className="py-3 px-3.5">Student Campus / Class</th>
                   <th className="py-3 px-3.5">Paid Months</th>
+                  <th className="py-3 px-3.5">Received At</th>
                   <th className="py-3 px-3.5">Latest Paid Date</th>
                   <th className="py-3 px-3.5 text-center">Payments</th>
                   <th className="py-3 px-3.5 text-right">Total Paid</th>
@@ -835,7 +885,7 @@ const FeeManagement = () => {
               <tbody>
                 {paidLoading ? (
                   <tr>
-                    <td colSpan="6" className="text-center py-16 text-gray-500">
+                    <td colSpan="7" className="text-center py-16 text-gray-500">
                       <div className="flex flex-col items-center justify-center gap-2.5">
                         <div className="w-7 h-7 border-2 border-[#0f6e56] border-t-transparent rounded-full animate-spin"></div>
                         <span className="text-xs font-medium text-gray-600">
@@ -846,7 +896,7 @@ const FeeManagement = () => {
                   </tr>
                 ) : paidStudents.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="text-center py-8 text-gray-500">
+                    <td colSpan="7" className="text-center py-8 text-gray-500">
                       No paid students found for this date range
                     </td>
                   </tr>
@@ -870,6 +920,14 @@ const FeeManagement = () => {
                       </td>
                       <td className="py-3 px-3.5 border-b border-[#eef3f9] align-middle text-[#0f6e56] font-semibold">
                         {student.paidMonths.join(", ")}
+                      </td>
+                      <td className="py-3 px-3.5 border-b border-[#eef3f9] align-middle">
+                        {student.payments.map((payment) => (
+                          <div key={`${payment.month}-${payment.year}`}>
+                            {payment.month}:{" "}
+                            {getCampusLabel(payment.receivedAtCampusId)}
+                          </div>
+                        ))}
                       </td>
                       <td className="py-3 px-3.5 border-b border-[#eef3f9] align-middle">
                         {new Date(student.latestPaidDate).toLocaleDateString(

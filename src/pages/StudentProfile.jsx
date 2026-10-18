@@ -43,9 +43,13 @@ const StudentProfile = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('info');
   const [showFeeModal, setShowFeeModal] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(null);
   const [feeData, setFeeData] = useState(null);
   const [payingMonth, setPayingMonth] = useState(null);
+  const [paymentMonth, setPaymentMonth] = useState(null);
+  const [paymentRecord, setPaymentRecord] = useState(null);
+  const [paymentCampusId, setPaymentCampusId] = useState('');
 
   const academicStartYear = getAcademicYearStart();
   const academicYearLabel = getAcademicYearLabel(academicStartYear);
@@ -118,7 +122,14 @@ const StudentProfile = () => {
     }
   };
 
-  const handlePayFee = async (month, record) => {
+  const openPaymentModal = (month, record) => {
+    setPaymentMonth(month);
+    setPaymentRecord(record);
+    setPaymentCampusId('');
+    setShowPaymentModal(true);
+  };
+
+  const handlePayFee = async (month, record, receivedAtCampusId) => {
     const year = getFeeYearForMonth(month, academicStartYear);
     const amount = record?.amount || student.monthlyFee || 0;
     const receipt = record?.receipt || `RCP${Date.now()}`;
@@ -132,8 +143,10 @@ const StudentProfile = () => {
         paidAmount: amount,
         paidDate: getLocalDateString(),
         receipt,
+        receivedAtCampusId,
       });
       toast.success('Fee paid successfully');
+      setShowPaymentModal(false);
       await fetchStudent();
       await openChallanPdf(month, year, paidWindow);
     } catch (error) {
@@ -302,7 +315,7 @@ const StudentProfile = () => {
               {(currentRecord.status === 'Unpaid' || currentRecord.status === 'Partial') && (
                 <button
                   type="button"
-                  onClick={() => handlePayFee(currentMonth, currentRecord)}
+                  onClick={() => openPaymentModal(currentMonth, currentRecord)}
                   disabled={payingMonth === currentMonth}
                   className="py-1 px-2.5 rounded-lg text-xs font-semibold bg-[#0f6e56] hover:bg-emerald-800 text-white inline-flex items-center gap-1 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
@@ -389,6 +402,11 @@ const StudentProfile = () => {
                         {record.status || 'Unpaid'}
                       </span>
                       <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
+                        {record.receivedAtCampusId && (
+                          <span className="text-[10px] text-[#4a5568]">
+                            Received at: {CAMPUSES.find((item) => item.id === record.receivedAtCampusId)?.label || record.receivedAtCampusId}
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -402,7 +420,7 @@ const StudentProfile = () => {
                         {(record.status === 'Unpaid' || record.status === 'Partial') && (
                           <button
                             type="button"
-                            onClick={() => handlePayFee(month, record)}
+                            onClick={() => openPaymentModal(month, record)}
                             disabled={payingMonth === month}
                             className="py-1 px-2.5 rounded-lg text-xs font-semibold bg-[#0f6e56] hover:bg-emerald-800 text-white inline-flex items-center gap-1 disabled:opacity-60 disabled:cursor-not-allowed"
                           >
@@ -439,6 +457,50 @@ const StudentProfile = () => {
           onCancel={() => setShowFeeModal(false)}
         />
       </Modal>
+      <Modal
+        isOpen={showPaymentModal}
+        onClose={() => setShowPaymentModal(false)}
+        title={`Record Fee Payment - ${paymentMonth || ''}`}
+      >
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-gray-700">
+            Select the campus where this payment is being received.
+          </p>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[10px] md:text-[11px] font-bold text-[#4a5568] uppercase">
+              Receiving Campus *
+            </label>
+            <select
+              value={paymentCampusId}
+              onChange={(event) => setPaymentCampusId(event.target.value)}
+              required
+              className="py-2 px-3 border border-[#c5d8ef] rounded-lg text-sm"
+            >
+              <option value="">Select receiving campus</option>
+              {CAMPUSES.map((item) => (
+                <option key={item.id} value={item.id}>{item.label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex gap-2 justify-end">
+            <button
+              type="button"
+              onClick={() => setShowPaymentModal(false)}
+              className="py-2 px-4 rounded-lg text-sm font-semibold bg-white text-[#185fa5] border border-[#185fa5]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePayFee(paymentMonth, paymentRecord, paymentCampusId)}
+              disabled={!paymentCampusId || payingMonth === paymentMonth}
+              className="py-2 px-4 rounded-lg text-sm font-semibold bg-[#0f6e56] text-white disabled:opacity-60"
+            >
+              {payingMonth === paymentMonth ? 'Paying...' : 'Confirm Payment'}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };
@@ -455,11 +517,23 @@ const FeeForm = ({ student, month, academicStartYear, onSave, onCancel }) => {
     existing.paidDate ? String(existing.paidDate).slice(0, 10) : getLocalDateString(),
   );
   const [receipt, setReceipt] = useState(existing.receipt || `RCP${Math.floor(10000 + Math.random() * 89999)}`);
+  const [receivedAtCampusId, setReceivedAtCampusId] = useState(
+    existing.receivedAtCampusId || '',
+  );
 
   const handleSubmit = () => {
+    if (status !== 'Unpaid' && !receivedAtCampusId) {
+      toast.error('Please select the receiving campus');
+      return;
+    }
     const data = { status, amount, paidDate, receipt };
-    if (status === 'Paid') data.paidAmount = amount;
-    else if (status === 'Partial') data.paidAmount = paidAmount;
+    if (status === 'Paid') {
+      data.paidAmount = amount;
+      data.receivedAtCampusId = receivedAtCampusId;
+    } else if (status === 'Partial') {
+      data.paidAmount = paidAmount;
+      data.receivedAtCampusId = receivedAtCampusId;
+    }
     onSave(month, data);
   };
 
@@ -487,6 +561,22 @@ const FeeForm = ({ student, month, academicStartYear, onSave, onCancel }) => {
         <label className="text-[10px] md:text-[11px] font-bold text-[#4a5568] uppercase">Payment Date</label>
         <input type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} className="py-2 px-3 border border-[#c5d8ef] rounded-lg text-sm" />
       </div>
+      {status !== 'Unpaid' && (
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[10px] md:text-[11px] font-bold text-[#4a5568] uppercase">Received At Campus</label>
+          <select
+            value={receivedAtCampusId}
+            onChange={(event) => setReceivedAtCampusId(event.target.value)}
+            required
+            className="py-2 px-3 border border-[#c5d8ef] rounded-lg text-sm"
+          >
+            <option value="">Select receiving campus</option>
+            {CAMPUSES.map((item) => (
+              <option key={item.id} value={item.id}>{item.label}</option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="flex flex-col gap-1.5 md:col-span-2">
         <label className="text-[10px] md:text-[11px] font-bold text-[#4a5568] uppercase">Receipt No</label>
         <input type="text" value={receipt} onChange={(e) => setReceipt(e.target.value)} className="py-2 px-3 border border-[#c5d8ef] rounded-lg text-sm" />
