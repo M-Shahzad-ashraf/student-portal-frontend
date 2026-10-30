@@ -371,36 +371,41 @@ const FeeManagement = () => {
         : selectedClass?.name || classFilter;
     const sectionText =
       sectionFilter === "all" ? "All Sections" : `Section ${sectionFilter}`;
-    const campusTotals = paidSummary.campusTotals || [];
-    const campusTotalsRows = campusTotals
+    const campusTotalsRows = (paidSummary.campusTotals || [])
       .map(
-        (campusTotal) => `
+        (ct) => `
       <tr>
-        <td>${
-          getCampusLabel(campusTotal.campusId) === "-"
-            ? "Campus not recorded"
-            : getCampusLabel(campusTotal.campusId)
-        }</td>
-        <td>${campusTotal.totalPayments}</td>
-        <td>PKR ${campusTotal.totalPaid.toLocaleString("en-PK")}</td>
+        <td style="font-weight: bold; color: #1e40af;">${!ct.campusId || ct.campusId === "null" ? "Campus Not Recorded" : getCampusLabel(ct.campusId)}</td>
+        <td style="text-align: center;">${ct.totalPayments}</td>
+        <td style="text-align: right; font-weight: bold; color: #065f46;">PKR ${ct.totalPaid.toLocaleString("en-PK")}</td>
       </tr>
     `,
       )
       .join("");
+
     const rows = paidStudents
       .map(
         (student, index) => `
       <tr>
-        <td>${index + 1}</td>
+        <td style="text-align: center;">${index + 1}</td>
         <td>${student.studentId}</td>
-        <td>${student.studentName || ""}</td>
+        <td><strong>${student.studentName || ""}</strong></td>
         <td>${getCampusLabel(student.campusId)}</td>
         <td>${student.className || student.classId || "-"} ${student.section ? `(${student.section})` : ""}</td>
         <td>${student.paidMonths.join(", ")}</td>
-        <td>${student.payments.map((payment) => `${payment.month}: ${getCampusLabel(payment.receivedAtCampusId)}`).join("<br />")}</td>
+        <td>
+          <div style="font-size: 10px;">
+            ${student.payments
+              .map(
+                (p) =>
+                  `• ${p.month}: <span style="color: #1e40af;">${getCampusLabel(p.receivedAtCampusId)}</span>`,
+              )
+              .join("<br/>")}
+          </div>
+        </td>
         <td>${new Date(student.latestPaidDate).toLocaleDateString("en-PK")}</td>
-        <td>${student.paymentCount}</td>
-        <td>${student.totalPaid.toLocaleString("en-PK")}</td>
+        <td style="text-align: center;">${student.paymentCount}</td>
+        <td style="text-align: right; font-weight: bold; color: #065f46;">${student.totalPaid.toLocaleString("en-PK")}</td>
       </tr>
     `,
       )
@@ -417,54 +422,98 @@ const FeeManagement = () => {
         <head>
           <title>${title}</title>
           <style>
-            body { font-family: Arial, sans-serif; padding: 24px; color: #111827; }
-            h1 { font-size: 20px; margin: 0 0 6px; }
-            .meta { font-size: 12px; color: #4b5563; margin-bottom: 16px; }
-            .summary { display: flex; gap: 20px; margin-bottom: 16px; font-size: 12px; }
-            .summary div { background: #f0f8f5; padding: 8px 12px; border-radius: 6px; border: 1px solid #c5d8ef; }
-            .summary strong { color: #0f6e56; }
-            .campus-summary { width: auto; margin: 0 0 16px; }
-            .campus-summary th, .campus-summary td { padding: 6px 10px; }
-            table { width: 100%; border-collapse: collapse; font-size: 11px; }
-            th, td { border: 1px solid #d1d5db; padding: 6px; text-align: left; vertical-align: top; }
-            th { background: #e1f5ee; }
-            td:last-child, th:last-child { text-align: right; }
-            td:nth-child(8), th:nth-child(8),
-            td:nth-child(9), th:nth-child(9) { text-align: center; }
+            @media print {
+              @page { margin: 1cm; }
+              body { -webkit-print-color-adjust: exact; }
+            }
+            body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; color: #1f2937; line-height: 1.4; }
+            .header { border-bottom: 2px solid #185fa5; padding-bottom: 10px; margin-bottom: 20px; }
+            h1 { font-size: 24px; color: #185fa5; margin: 0; }
+            .meta { font-size: 13px; color: #4b5563; margin-top: 5px; }
+            
+            .summary-container { display: flex; gap: 20px; margin-bottom: 25px; align-items: flex-start; }
+            
+            .overall-stats { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+            .stat-card { background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 8px; }
+            .stat-label { font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 600; }
+            .stat-value { font-size: 18px; font-weight: 700; color: #0f172a; margin-top: 4px; }
+            
+            .campus-summary-box { flex: 1; background: #f0fdf4; border: 1px solid #dcfce7; padding: 15px; border-radius: 8px; }
+            .campus-summary-box h2 { font-size: 14px; margin: 0 0 10px; color: #166534; text-transform: uppercase; letter-spacing: 0.05em; }
+            .campus-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+            .campus-table th { text-align: left; color: #3f6212; border-bottom: 1px solid #dcfce7; padding: 4px 0; }
+            .campus-table td { padding: 6px 0; border-bottom: 1px dotted #dcfce7; }
+
+            table.main-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 10px; }
+            table.main-table th { background: #f1f5f9; color: #475569; font-weight: 600; text-align: left; padding: 10px 8px; border: 1px solid #e2e8f0; }
+            table.main-table td { padding: 8px; border: 1px solid #e2e8f0; vertical-align: top; }
+            table.main-table tr:nth-child(even) { background: #f8fafc; }
+            
+            .footer { margin-top: 30px; font-size: 10px; color: #94a3b8; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 10px; }
           </style>
         </head>
         <body>
-          <h1>${title}</h1>
-          <div class="meta">${campusText} | ${classText} | ${sectionText}</div>
-          <div class="summary">
-            <div>Total Students: <strong>${paidSummary.totalStudents}</strong></div>
-            <div>Total Payments: <strong>${paidSummary.totalPayments}</strong></div>
-            <div>Total Collected: <strong>PKR ${paidSummary.totalPaid.toLocaleString("en-PK")}</strong></div>
+          <div class="header">
+            <h1>${title}</h1>
+            <div class="meta">Generated on: ${new Date().toLocaleString()} | Filters: ${campusText}, ${classText}, ${sectionText}</div>
           </div>
-          <h2>Campus-wise Collection</h2>
-          <table class="campus-summary">
-            <thead>
-              <tr><th>Receiving Campus</th><th>Payments</th><th>Total Collected</th></tr>
-            </thead>
-            <tbody>${campusTotalsRows || '<tr><td colspan="3">No campus collections found</td></tr>'}</tbody>
-          </table>
-          <table>
+          
+          <div class="summary-container">
+            <div class="overall-stats">
+              <div class="stat-card">
+                <div class="stat-label">Total Students</div>
+                <div class="stat-value">${paidSummary.totalStudents}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Total Payments</div>
+                <div class="stat-value">${paidSummary.totalPayments}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Total Collection</div>
+                <div class="stat-value">PKR ${paidSummary.totalPaid.toLocaleString("en-PK")}</div>
+              </div>
+            </div>
+            
+            <div class="campus-summary-box">
+              <h2>Collection by Receiving Campus</h2>
+              <table class="campus-table">
+                <thead>
+                  <tr>
+                    <th>Campus</th>
+                    <th style="text-align: center;">Payments</th>
+                    <th style="text-align: right;">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${campusTotalsRows || '<tr><td colspan="3">No records found</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <table class="main-table">
             <thead>
               <tr>
-                <th>#</th>
-                <th>ID</th>
-                <th>Name</th>
-                <th>Campus</th>
+                <th style="width: 30px;">#</th>
+                <th style="width: 60px;">Std ID</th>
+                <th>Student Name</th>
+                <th>Home Campus</th>
                 <th>Class</th>
                 <th>Paid Months</th>
                 <th>Received At</th>
-                <th>Latest Paid Date</th>
-                <th>Payments</th>
-                <th>Total Paid</th>
+                <th>Last Paid Date</th>
+                <th style="text-align: center;">Qty</th>
+                <th style="text-align: right;">Total Paid</th>
               </tr>
             </thead>
-            <tbody>${rows || '<tr><td colspan="10">No paid students found</td></tr>'}</tbody>
+            <tbody>
+              ${rows || '<tr><td colspan="10" style="text-align: center; padding: 20px;">No records match the current filters</td></tr>'}
+            </tbody>
           </table>
+          
+          <div class="footer">
+            School Management System - Fee Collection Report
+          </div>
         </body>
       </html>
     `);
@@ -795,18 +844,25 @@ const FeeManagement = () => {
                 {formatCurrency(paidSummary.totalPaid)}
               </div>
               {paidSummary.campusTotals?.length > 0 && (
-                <div className="text-xs text-[#0f6e56] mt-1">
-                  Collection by receiving campus:{" "}
-                  {paidSummary.campusTotals
-                    .map(
-                      (campusTotal) =>
-                        `${
-                          getCampusLabel(campusTotal.campusId) === "-"
-                            ? "Campus not recorded"
-                            : getCampusLabel(campusTotal.campusId)
-                        } ${formatCurrency(campusTotal.totalPaid)}`,
-                    )
-                    .join(" | ")}
+                <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-xs">
+                  <span className="text-gray-500 font-medium">
+                    Collection by Receiving Campus:
+                  </span>
+                  {paidSummary.campusTotals.map((ct) => (
+                    <span
+                      key={ct.campusId || "null"}
+                      className="text-[#0f6e56] font-semibold flex items-center gap-1"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#0f6e56]"></span>
+                      {!ct.campusId || ct.campusId === "null"
+                        ? "Not Recorded"
+                        : getCampusLabel(ct.campusId)}
+                      : {formatCurrency(ct.totalPaid)}
+                      <span className="text-[10px] text-gray-400 font-normal ml-0.5">
+                        ({ct.totalPayments})
+                      </span>
+                    </span>
+                  ))}
                 </div>
               )}
             </div>
