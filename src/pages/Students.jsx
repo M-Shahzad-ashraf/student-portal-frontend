@@ -24,6 +24,7 @@ const Students = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState(null);
   const fileInputRef = useRef(null);
 
   // Get filters from URL params - support both naming conventions
@@ -79,10 +80,15 @@ const Students = () => {
   };
 
   const handleExport = async (format) => {
+    if (exportingFormat) return;
+    setExportingFormat(format);
     try {
       const params = {
         format,
-        campus: campusFilter || undefined
+        campusId: campusFilter || undefined,
+        classId: classFilter || undefined,
+        section: sectionFilter || undefined,
+        search: search || undefined,
       };
       const response = await studentsAPI.export(params);
       const url = window.URL.createObjectURL(new Blob([response.data]));
@@ -92,9 +98,13 @@ const Students = () => {
       document.body.appendChild(link);
       link.click();
       link.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
       toast.success('Export successful');
     } catch (error) {
+      console.error('Student export failed:', error);
       toast.error('Export failed');
+    } finally {
+      setExportingFormat(null);
     }
   };
 
@@ -216,11 +226,17 @@ const Students = () => {
             <span className="text-xs md:text-sm text-[#4a5568]">{students.length} students</span>
           </div>
           <div className="flex gap-1.5 items-center flex-wrap">
-            <button onClick={() => handleExport('xlsx')} className="py-1 px-2.5 rounded-lg text-xs font-semibold border border-[#185fa5] bg-white text-[#185fa5] hover:bg-[#e6f1fb] inline-flex items-center gap-1">
-              <i className="ti ti-file-spreadsheet"></i> Export Excel
+            <button onClick={() => handleExport('xlsx')} disabled={Boolean(exportingFormat)} aria-busy={exportingFormat === 'xlsx'} className="py-1 px-2.5 rounded-lg text-xs font-semibold border border-[#185fa5] bg-white text-[#185fa5] hover:bg-[#e6f1fb] disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-1">
+              {exportingFormat === 'xlsx'
+                ? <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                : <i className="ti ti-file-spreadsheet"></i>}
+              {exportingFormat === 'xlsx' ? 'Exporting...' : 'Export Excel'}
             </button>
-            <button onClick={() => handleExport('csv')} className="py-1 px-2.5 rounded-lg text-xs font-semibold border border-[#185fa5] bg-white text-[#185fa5] hover:bg-[#e6f1fb] inline-flex items-center gap-1">
-              <i className="ti ti-file-text"></i> Export CSV
+            <button onClick={() => handleExport('csv')} disabled={Boolean(exportingFormat)} aria-busy={exportingFormat === 'csv'} className="py-1 px-2.5 rounded-lg text-xs font-semibold border border-[#185fa5] bg-white text-[#185fa5] hover:bg-[#e6f1fb] disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-1">
+              {exportingFormat === 'csv'
+                ? <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                : <i className="ti ti-file-text"></i>}
+              {exportingFormat === 'csv' ? 'Exporting...' : 'Export CSV'}
             </button>
             <label className="py-1 px-2.5 rounded-lg text-xs font-semibold border border-[#185fa5] bg-white text-[#185fa5] hover:bg-[#e6f1fb] inline-flex items-center gap-1 cursor-pointer">
               <i className="ti ti-file-upload"></i> Import
